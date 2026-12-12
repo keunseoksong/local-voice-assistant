@@ -1,0 +1,36 @@
+{
+  "backend": {
+    "preset": "Hermes bc-250 (음성 다리·매트릭스 문맥)",
+    "base_url": "http://<BC250>:8778/v1",
+    "api_key": "5ac30032d64aaa621ef40f0a0ab3b7e705bc04ccbdc46b96",
+    "model": "hermes-agent"
+  },
+  "voice": {
+    "tts_speaker": "sohee",
+    "language": "korean",
+    "max_new_tokens": 4096,
+    "mic_device": "마이크(UGREEN USB MIC-CM727)",
+    "speaker_device": "헤드폰(Philips SPA5308)",
+    "echo_cancellation": true,
+    "pin_devices": false,
+    "vad_threshold": 0.7
+  },
+  "engine": {
+    "auto_restart": true,
+    "restart_limit": 3
+  },
+  "meeting": {
+    "summarizer_url": "http://<BC250>:8642/p/michel-local/v1",
+    "summarizer_model": "hermes-agent",
+    "include_system_audio": true
+  },
+  "translate": {
+    "bridge_url": "http://<BC250>:8778/translate",
+    "pair_lang": "zh"
+  },
+  "stt": {
+    "backend": "whisper",
+    "compute_type": "int8_float16",
+    "beam_size": 1
+  }
+}

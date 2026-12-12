@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#1b1722">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>비서</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --bg: #14121a; --panel: #1b1722; --line: #2c2536; --line2: #3a3147;
+    --txt: #f3ecff; --dim: #8d7fa0; --dim2: #6f657d;
+    --pink: #ff6fae; --purple: #a35bff; --me: #3b2b53;
+    --err-bg: #3a1f28; --err-fg: #ffb0c0; --err-bd: #6c2f42;
+    --warn-bg: #3a3220; --warn-fg: #ffd98a; --warn-bd: #6c5a2f;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--txt);
+    font-family: -apple-system, "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+    display: flex; flex-direction: column;
+    padding-bottom: env(safe-area-inset-bottom);
+    overscroll-behavior: none;
+  }
+  header {
+    display: flex; align-items: center; gap: 10px;
+    padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+    border-bottom: 1px solid var(--line); background: var(--panel);
+  }
+  .avatar {
+    width: 34px; height: 34px; border-radius: 50%; flex: 0 0 auto;
+    background: linear-gradient(140deg, var(--pink), var(--purple));
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 15px; color: #fff;
+  }
+  .who { flex: 1; min-width: 0; }
+  .name { font-size: 15px; font-weight: 600; }
+  .state { font-size: 11px; color: var(--dim); margin-top: 2px; }
+  .state b { color: var(--pink); font-weight: 600; }
+  .iconbtn {
+    width: 36px; height: 36px; border-radius: 18px; border: 1px solid var(--line2);
+    background: #241d2e; color: var(--dim); font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #log {
+    flex: 1; overflow-y: auto; padding: 14px 12px 6px;
+    display: flex; flex-direction: column; gap: 8px; -webkit-overflow-scrolling: touch;
+  }
+  .bub {
+    max-width: 86%; padding: 10px 12px; border-radius: 16px;
+    font-size: 14.5px; line-height: 1.55; word-break: break-word; white-space: pre-wrap;
+  }
+  .me { align-self: flex-end; background: var(--me); color: #e9dcff; border-bottom-right-radius: 5px; }
+  .her { align-self: flex-start; background: #241d2e; color: #efa8cb; border-bottom-left-radius: 5px; }
+  .meta { font-size: 10px; color: var(--dim2); margin-top: 6px; }
+  .sys { align-self: center; background: #241d2e; color: var(--dim); font-size: 12px;
+         padding: 7px 12px; border-radius: 12px; text-align: center; max-width: 96%; }
+  .banner {
+    margin: 8px 12px 0; padding: 9px 11px; border-radius: 10px;
+    font-size: 12.5px; line-height: 1.5; display: none;
+  }
+  .banner.show { display: block; }
+  .banner.err { background: var(--err-bg); color: var(--err-fg); border: 1px solid var(--err-bd); }
+  .banner.warn { background: var(--warn-bg); color: var(--warn-fg); border: 1px solid var(--warn-bd); }
+  .banner b { font-weight: 700; }
+  footer { padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
+  .row { display: flex; gap: 8px; margin-bottom: 9px; }
+  input#txt {
+    flex: 1; height: 42px; border-radius: 21px; border: 1px solid var(--line2);
+    background: #241d2e; color: var(--txt); padding: 0 14px; font-size: 14px; outline: none;
+  }
+  input#txt::placeholder { color: var(--dim2); }
+  .send {
+    width: 42px; height: 42px; border-radius: 21px; border: 0;
+    background: var(--me); color: #c9a8ff; font-size: 18px;
+  }
+  #mic {
+    width: 100%; height: 56px; border: 0; border-radius: 28px;
+    background: linear-gradient(140deg, var(--pink), var(--purple));
+    color: #fff; font-size: 15px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    box-shadow: 0 6px 22px rgba(163, 91, 255, .35);
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  #mic.rec {
+    background: linear-gradient(140deg, #ff4f6d, #ff8a3d);
+    box-shadow: 0 6px 22px rgba(255, 79, 109, .4);
+  }
+  #mic:disabled { background: #2c2536; color: var(--dim2); box-shadow: none; }
+  .hint { text-align: center; font-size: 11px; color: var(--dim2); margin-top: 8px; }
+  .pgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+  .pbtn {
+    height: 54px; border-radius: 14px; border: 1px solid var(--line2);
+    background: #241d2e; color: #d7cbe6; font-size: 13.5px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .pbtn.on {
+    background: linear-gradient(140deg, rgba(255,111,174,.22), rgba(163,91,255,.22));
+    border-color: var(--pink); color: #ffd3e6;
+  }
+  .pbtn:active { background: #2f2739; }
+  .pbtn:disabled { opacity: .5; }
+
+  /* 하단 버튼 5개를 한 줄 아이콘으로 압축: 글자는 숨기고(호버·롱프레스에 이름) 높이만 남긴다 */
+  .pgrid {
+    display: grid !important;
+    grid-template-columns: repeat(4, 1fr) !important;
+    gap: 6px !important;
+    padding: 4px 10px 8px !important;
+  }
+  .pgrid .pbtn {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    height: 38px !important;
+    padding: 0 5px !important;
+    font-size: 11px !important;
+    line-height: 1.1 !important;
+    border-radius: 11px !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 5px !important;
+    overflow: hidden !important;
+    white-space: nowrap !important;
+  }
+  .pgrid .pbtn::before {
+    content: attr(data-ico);
+    font-size: 15px;
+    line-height: 1;
+    display: inline;
+    flex: 0 0 auto;
+  }
+  .pgrid .pbtn.on::before { content: "⏸"; }
+  /* 다음 곡 — 2칸 폭(운전 중 누르기 쉽게). 재생 중이 아니면 흐리게 */
+  .pbtn.wide { grid-column: span 2 !important; }
+  .pbtn.wide:not(:disabled) {
+    border-color: rgba(87,209,160,.55) !important;
+    background: linear-gradient(140deg, rgba(87,209,160,.16), rgba(87,209,160,.05)) !important;
+    color: #a9f5cf !important;
+  }
+  .pbtn.wide.ready { border-color: #57d1a0 !important; box-shadow: 0 0 0 1px rgba(87,209,160,.35) inset; }
+  .pbtn.wide.busy { opacity: .6; }
+  .thumb { display: block; width: 150px; height: 150px; object-fit: cover; border-radius: 12px;
+           margin-bottom: 6px; border: 1px solid var(--line2); }
+  .tag { font-size: 11px; color: #c9a8ff; font-weight: 700; }
+  #lb { position: fixed; inset: 0; background: rgba(0,0,0,.94); display: none;
+        align-items: center; justify-content: center; z-index: 99; }
+  #lb.on { display: flex; }
+  #lb img { max-width: 100%; max-height: 100%; }
+  #lbClose { position: absolute; top: 14px; right: 16px; width: 44px; height: 44px;
+             border-radius: 22px; border: 1px solid var(--line2); background: #241d2e;
+             color: #eee; font-size: 18px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="avatar">미</div>
+  <div class="who">
+    <div class="name">비서</div>
+    <div class="state" id="state">준비됨</div>
+    <div class="ver" id="ver">v76</div>
+  </div>
+  <button class="iconbtn" id="mute" title="읽어주기 켜기/끄기">🔊</button>
+  <button class="iconbtn" id="clear" title="대화 지우기">⟲</button>
+  <button class="iconbtn" id="appSet" title="설정" style="display:none">⚙</button>
+</header>
+
+<div class="banner err" id="bErr"></div>
+<div class="banner warn" id="bWarn"></div>
+
+<div id="log"></div>
+
+<footer>
+  <div class="row">
+    <input id="txt" type="text" placeholder="메시지를 입력…" autocomplete="off" enterkeyhint="send">
+    <button class="send" id="sendBtn">↑</button>
+  </div>
+  <div class="pgrid">
+    <button class="pbtn" id="camBtn" data-ico="📷" title="촬영">촬영</button>
+    <button class="pbtn" id="picBtn" data-ico="🖼" title="사진">사진</button>
+    <button class="pbtn" id="mdTr" data-ico="🌐" title="번역">번역</button>
+    <button class="pbtn" id="mdDs" data-ico="💬" title="설명">설명</button>
+    <button class="pbtn" id="musBtn" data-ico="🎵" title="음악 재생">음악</button>
+    <button class="pbtn wide" id="musNext" data-ico="⏭" title="다음 곡">다음 곡</button>
+    <button class="pbtn" id="muteBtn" data-ico="🔇" title="음소거(음악·소리 모두 정지)">음소거</button>
+  </div>
+  <input id="fileCam" type="file" accept="image/*" capture="environment" style="display:none">
+  <input id="filePic" type="file" style="display:none">
+  <audio id="music" preload="none"></audio>
+  <button id="mic">🎤 눌러서 말하기</button>
+  <div class="hint" id="hint">한 번 누르면 녹음 시작 — 말이 끝나면 자동 전송</div>
+</footer>
+
+<div id="lb"><img id="lbImg" alt="확대 사진"><button id="lbClose" aria-label="닫기">✕</button></div>
+
+<script>
+(() => {
+  "use strict";
+  // 화면이 죽어도 원인을 볼 수 있게 치명적 오류를 서버로 보고한다(토큰 불필요한 진단 경로).
+  const _errBase = (() => {
+    let p = location.pathname;
+    if (!p.endsWith("/")) p += "/";
+    return p.replace(/lite\/$/, "");
+  })();
+  const _report = (tag, msg) => {
+    try {
+      fetch(_errBase + "api/err", { method: "POST", headers: { "Content-Type": "text/plain" },
+                                   body: tag + " | " + msg });
+    } catch (e) {}
+  };
+  window.addEventListener("error", (e) => _report("onerror",
+    (e.message || "") + " @" + (e.filename || "").split("/").pop() + ":" + (e.lineno || "")));
+  window.addEventListener("unhandledrejection", (e) =>
+    _report("rejection", String((e.reason && e.reason.message) || e.reason)));
+
+  const BASE = (() => {
+    let p = location.pathname;
+    if (!p.endsWith("/")) p += "/";
+    return p.replace(/lite\/$/, "");          // /voice/lite → /voice/
+  })();
+  const $ = (id) => document.getElementById(id);
+  const logEl = $("log"), micEl = $("mic"), stateEl = $("state"), hintEl = $("hint");
+  const bErr = $("bErr"), bWarn = $("bWarn"), txtEl = $("txt");
+  const UI_VER = "v10";
+  const ASK_IDLE_MS = 45000;   // 답변 스트림이 45초 무응답이면 끊고 오류로 처리(영구 '생각 중' 방지)
+  const LS = "michel.voice.history.v1";
+  const MAX_TURNS = 12;
+
+  // 토큰: 주소의 #k=... 로 한 번 열면 폰에 저장된다(서버 로그·리퍼러에 남지 않게 해시 사용).
+  const TOKEN = (() => {
+    const fromHash = new URLSearchParams(location.hash.replace(/^#/, "")).get("k");
+    if (fromHash) {
+      try { localStorage.setItem("michel.token", fromHash); } catch (e) {}
+      try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+      return fromHash;
+    }
+    try { return localStorage.getItem("michel.token") || ""; } catch (e) { return ""; }
+  })();
+  const AUTH = TOKEN ? { "X-Voice-Token": TOKEN } : {};
+
+  // 폰에서 일어난 일을 서버 한 줄 로그로 남긴다(디버깅용).
+  window.michelNote = function (o) { try { note(o); } catch (e) {} };
+  const note = (obj) => fetch(BASE + "api/log", {
+    method: "POST", headers: { "Content-Type": "application/json", ...AUTH }, body: JSON.stringify(obj),
+  }).catch(() => {});
+
+  let history = [];
+  let muted = false;
+  let busy = false;
+  let recording = false;
+
+  // ---------- 이미지 (OCR + 12B 비전) ----------
+  const MODES = [
+    { id: "translate", label: "번역" },
+    { id: "describe", label: "설명" },
+  ];
+  let modeIdx = 0;
+  try {
+    const v = localStorage.getItem("michel.vmode") || "translate";
+    const i = MODES.findIndex((m) => m.id === v);
+    modeIdx = i >= 0 ? i : (parseInt(v, 10) === 1 ? 1 : 0);   // 예전 숫자 저장값 호환
+  } catch (e) {}
+  function applyMode() {
+    const tr = $("mdTr"), ds = $("mdDs");
+    if (tr) tr.classList.toggle("on", MODES[modeIdx].id === "translate");
+    if (ds) ds.classList.toggle("on", MODES[modeIdx].id === "describe");
+    try { localStorage.setItem("michel.vmode", MODES[modeIdx].id); } catch (e) {}
+  }
+
+  // 업로드 전에 1024px JPEG로 줄인다(전송·처리 시간 절약).
+  function shrinkImage(file) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        try {
+          const max = 1024;
+          const scale = Math.min(1, max / Math.max(img.width, img.height));
+          const w = Math.round(img.width * scale), h = Math.round(img.height * scale);
+          const c = document.createElement("canvas");
+          c.width = w; c.height = h;
+          c.getContext("2d").drawImage(img, 0, 0, w, h);
+          URL.revokeObjectURL(url);
+          resolve(c.toDataURL("image/jpeg", 0.82));
+        } catch (e) { reject(e); }
+      };
+      img.onerror = (e) => { URL.revokeObjectURL(url); reject(e); };
+      img.src = url;
+    });
+  }
+
+  const VISION_TIMEOUT_MS = 120000;   // 서버(로컬 LLM)가 다른 작업으로 점유되면 오래 걸린다
+  async function sendImage(file) {
+    if (!file || busy) return;
+    // accept를 비웠으므로(전체 탐색) 여기서 이미지인지 확인한다.
+    const isImg = (file.type && file.type.startsWith("image/")) ||
+                  /\.(jpe?g|png|webp|bmp|gif|heic|heif)$/i.test(file.name || "");
+    if (!isImg) {
+      banner(bWarn, "🖼 이미지 파일만 처리할 수 있어 — 고른 파일: <b>" +
+             (file.name || "이름 없음") + "</b> (" + (file.type || "형식 미상") + ")");
+      return;
+    }
+    const mode = MODES[modeIdx];
+    busy = true; micEl.disabled = true;
+    setState("이미지 처리 중…");
+    let bubble = null;
+    let photoThumb = "";
+    const t0 = Date.now();
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), VISION_TIMEOUT_MS);
+    const tick = setInterval(() => {
+      const sec = Math.round((Date.now() - t0) / 1000);
+      setState("이미지 처리 중… " + sec + "초");
+      if (bubble && !bubble.dataset.done) bubble.textContent = "… " + sec + "초";
+    }, 1000);
+    try {
+      const dataUrl = await shrinkImage(file);
+      addPhotoBubble(mode.label, dataUrl, file.name || "");   // 보낸 사진이 항상 위에 온다
+      photoThumb = await thumb96(dataUrl);                     // 기록 복원용 작은 썸네일
+      bubble = addBubble("assistant", "…");                    // 답변은 그 아래
+      const r = await fetch(BASE + "api/vision", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...AUTH },
+        body: JSON.stringify({ image: dataUrl, mode: mode.id }),
+        signal: ac.signal,
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok) throw new Error((d && (d.error || d.hint)) || ("HTTP " + r.status));
+      bubble.dataset.done = "1";
+      bubble.textContent = d.answer || "(빈 응답)";
+      const meta = [];
+      if (d.ocr_ms) meta.push("OCR " + (d.ocr_ms / 1000).toFixed(1) + "s");
+      if (d.llm_ms) meta.push("해석 " + (d.llm_ms / 1000).toFixed(1) + "s");
+      if (d.keyword) meta.push("검색어 " + d.keyword);
+      meta.push("총 " + ((Date.now() - t0) / 1000).toFixed(1) + "s");
+      const m = document.createElement("div");
+      m.className = "meta"; m.textContent = meta.join(" · ");
+      bubble.appendChild(m);
+      history.push({ role: "user", content: "[사진 " + mode.label + "]", thumb: photoThumb });
+      history.push({ role: "assistant", content: d.answer || "" });
+      save();
+      if (!muted && d.answer) speak(d.answer);
+      note({ ev: "vision", mode: mode.id, ms: Date.now() - t0, via: d.via || "" });
+    } catch (e) {
+      const sec = Math.round((Date.now() - t0) / 1000);
+      bubble.dataset.done = "1";
+      if (e && e.name === "AbortError") {
+        bubble.textContent = "서버가 다른 작업으로 붐벼서 " + sec + "초 동안 응답이 없었어. " +
+                             "잠시 뒤에 다시 보내줄래? (사진은 위에 그대로 있어)";
+        note({ ev: "vision_timeout", sec: sec, mode: mode.id });
+      } else {
+        bubble.textContent = "이미지 처리 실패: " + (e && e.message ? e.message : e);
+        _report("vision", String(e && e.message ? e.message : e));
+      }
+    } finally {
+      clearInterval(tick); clearTimeout(timer);
+      busy = false; micEl.disabled = false; setState("준비됨");
+    }
+  }
+
+  // ---------- 표시 ----------
+  function setState(s) { stateEl.innerHTML = s; }
+  function banner(el, html) {
+    if (html) { el.innerHTML = html; el.classList.add("show"); }
+    else { el.innerHTML = ""; el.classList.remove("show"); }
+  }
+  function addBubble(role, text, meta) {
+    const d = document.createElement("div");
+    d.className = "bub " + (role === "user" ? "me" : role === "assistant" ? "her" : "sys");
+    d.textContent = text;
+    if (meta) {
+      const m = document.createElement("div");
+      m.className = "meta";
+      m.textContent = meta;
+      d.appendChild(m);
+    }
+    logEl.appendChild(d);
+    logEl.scrollTop = logEl.scrollHeight;
+    return d;
+  }
+  function thumb96(dataUrl) {
+    // 복원용 사본: 긴 변 640px·JPEG 0.7 (≈40~70KB/장). 너무 작으면 새로 열었을 때 뭉개져 보인다.
+    return new Promise((res) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const s = Math.min(1, 640 / Math.max(img.width, img.height));
+          const c = document.createElement("canvas");
+          c.width = Math.max(1, Math.round(img.width * s));
+          c.height = Math.max(1, Math.round(img.height * s));
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          res(c.toDataURL("image/jpeg", 0.7));
+        } catch (e) { res(""); }
+      };
+      img.onerror = () => res("");
+      img.src = dataUrl;
+    });
+  }
+  function addPhotoBubble(modeLabel, dataUrl, name) {
+    const d = document.createElement("div");
+    d.className = "bub me";
+    const img = document.createElement("img");
+    img.className = "thumb";
+    img.src = dataUrl;
+    img.alt = name || "보낸 사진";
+    img.addEventListener("click", () => showLightbox(dataUrl));
+    const tag = document.createElement("div");
+    tag.className = "tag";
+    tag.textContent = "🖼 사진 · " + modeLabel;
+    d.appendChild(img);
+    d.appendChild(tag);
+    logEl.appendChild(d);
+    logEl.scrollTop = logEl.scrollHeight;
+    return d;
+  }
+  function showLightbox(url) {
+    const lb = $("lb");
+    if (!lb) return;
+    $("lbImg").src = url;
+    lb.classList.add("on");
+  }
+  function closeLightbox() {
+    const lb = $("lb");
+    if (!lb) return;
+    lb.classList.remove("on");
+    $("lbImg").src = "";
+  }
+  function save() {
+    try { localStorage.setItem(LS, JSON.stringify(history.slice(-MAX_TURNS * 2))); } catch (e) {}
+  }
+  function load() {
+    try {
+      const raw = localStorage.getItem(LS);
+      if (!raw) return;
+      history = JSON.parse(raw) || [];
+      history.forEach((m) => {
+        if (m && m.thumb) {
+          const label = String(m.content || "").replace(/^\[사진\s*/, "").replace(/\]$/, "").trim() || "사진";
+          addPhotoBubble(label, m.thumb, "");
+        } else {
+          addBubble(m.role, m.content);
+        }
+      });
+    } catch (e) { history = []; }
+  }
+
+  // ---------- TTS (폰 안의 엔진) ----------
+  let koVoice = null, ttsChecked = false;
+  function pickVoice() {
+    if (!("speechSynthesis" in window)) {
+      banner(bWarn, "🔇 이 브라우저는 음성합성을 지원하지 않아 — 글자로만 보여줄게.");
+      return false;
+    }
+    const vs = speechSynthesis.getVoices() || [];
+    if (!vs.length) return true;               // 아직 목록이 안 왔을 뿐
+    koVoice = vs.find((v) => v.lang && v.lang.toLowerCase().startsWith("ko")) || null;
+    ttsChecked = true;
+    if (!koVoice) {
+      banner(bWarn, "🔇 <b>한국어 음성 엔진이 없어</b> — 글자로만 표시할게. (폰 설정 → 언어 및 입력 → TTS 출력에서 한국어 엔진 설치)");
+    } else {
+      banner(bWarn, "");
+    }
+    return !!koVoice;
+  }
+  if ("speechSynthesis" in window) {
+    pickVoice();
+    speechSynthesis.onvoiceschanged = pickVoice;
+  }
+  // ---------- 서버 TTS (2080ti sohee) ----------
+  let srvCtx = null, srvNodes = [], srvNextAt = 0, srvTTSOff = false;
+  function stopServerTTS() {
+    try { srvNodes.forEach((n) => { try { n.stop(); } catch (e) {} }); } catch (e) {}
+    srvNodes = [];
+    srvNextAt = 0;
+  }
+  // 서버 TTS(MP3 48k) — MSE로 progressive 재생, 2초 선행 버퍼
+  // 진행이 멈춘 경우(무진행 20초)에만 끝난 것으로 본다 — 길이 제한 없음
+  function waitAudioDone(el, stallMs = 20000) {
+    return new Promise((res) => {
+      let last = -1, still = 0;
+      const iv = setInterval(() => {
+        if (!el || el.ended) { clearInterval(iv); res(); return; }
+        const ct = el.currentTime;
+        if (Math.abs(ct - last) < 0.02) { still += 500; if (still >= stallMs) { clearInterval(iv); res(); } }
+        else { still = 0; last = ct; }
+      }, 500);
+    });
+  }
+  function srvIsPlaying() {
+    try { if (srvEl && !srvEl.paused && !srvEl.ended) return true; } catch (e) {}
+    let on = false;
+    try { srvPrep.forEach((e) => { try { if (e.el && !e.el.paused && !e.el.ended) on = true; } catch (x) {} }); } catch (e) {}
+    try { sttQueue.length && (on = on || sttSpeaking); } catch (e) {}
+    return on;
+  }
+  let srvEl = null;
+  window.michelTTSIsSpeaking = function () { try { return ttsActive || srvIsPlaying(); } catch (e) { return false; } };
+  function stopServerTTS() {
+    try { if (srvEl) { srvEl.pause(); srvEl.src = ""; } } catch (e) {}
+    srvEl = null;
+    try {
+      srvPrep.forEach((e) => { try { if (e.el) { e.el.pause(); e.el.src = ""; } } catch (x) {} });
+      srvPrep.clear();
+      srvQueueAudioStop();
+    } catch (e) {}
+    srvNodes = [];
+  }
+  function srvQueueAudioStop() { sttQueue = []; sttSpeaking = false; }
+  async function playServerTTS(text, onStart) {
+    if (!window.MediaSource) throw new Error("no MediaSource");
+    stopServerTTS();
+    const r = await fetch(BASE + "api/tts.mp3", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...AUTH },
+      body: JSON.stringify({ text }),
+    });
+    if (!r.ok || !r.body) throw new Error("tts http " + r.status);
+    const ms = new MediaSource();
+    const el = new Audio();
+    el.src = URL.createObjectURL(ms);
+    srvEl = el;
+    await new Promise((res) => ms.addEventListener("sourceopen", res, { once: true }));
+    const sb = ms.addSourceBuffer("audio/mpeg");
+    const reader = r.body.getReader();
+    let started = false, bytes = 0;
+    const append = (u8) => new Promise((res, rej) => {
+      const onUpd = () => { sb.removeEventListener("updateend", onUpd); res(); };
+      sb.addEventListener("updateend", onUpd);
+      try { sb.appendBuffer(u8); }
+      catch (e) { sb.removeEventListener("updateend", onUpd); rej(e); }
+    });
+    while (true) {
+      const step = await reader.read();
+      if (step.done) break;
+      const v = step.value;
+      if (!v || !v.length) continue;
+      await append(v);
+      bytes += v.length;
+      if (!started && bytes >= 12000) {          // ≈2초 @48kbps
+        started = true;
+        if (typeof onStart === "function") onStart();
+        el.play().catch(() => {});
+      }
+    }
+    if (!started) {
+      started = true;
+      if (typeof onStart === "function") onStart();
+      el.play().catch(() => {});
+    }
+    try { ms.endOfStream(); } catch (e) {}
+    await new Promise((res) => {
+      let done = false;
+      const fin = () => { if (!done) { done = true; res(); } };
+      el.onended = fin;
+      waitAudioDone(el).then(fin);
+    });
+    return true;
+  }
+
+  function speak(text, onStart) {
+    if (muted || !("speechSynthesis" in window)) return null;
+    const clean = (text || "").replace(/\[[^\]]{0,30}\]/g, " ").replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, " ").trim();
+    if (!clean) return null;
+    if (!srvTTSOff) {
+      playServerTTS(clean, () => { setState("말하는 중…"); if (typeof onStart === "function") onStart(); })
+        .then(() => { if (!busy) setState("준비됨"); releaseScreen(); })
+        .catch((eS) => { note({ ev: "tts_server_err", err: String((eS && eS.message) || eS) }); srvTTSOff = true; speak(clean, onStart); });
+      return null;
+    }
+    try {
+      speechSynthesis.cancel(); stopServerTTS();
+      const u = new SpeechSynthesisUtterance(clean);
+      u.lang = "ko-KR";
+      if (koVoice) u.voice = koVoice;
+      u.rate = 1.02;
+      u.onstart = () => {
+        setState("말하는 중…");
+        if (typeof onStart === "function") onStart();
+      };
+      u.onend = () => { if (!busy) setState("준비됨"); releaseScreen(); };
+      u.onerror = (e) => {
+        // 동작은 건드리지 않고 원인 판별용 기록만 남긴다
+        note({ ev: "tts_error", err: (e && e.error) || "unknown", len: clean.length,
+               voice: koVoice ? koVoice.name : "", lang: koVoice ? koVoice.lang : "" });
+        setState("준비됨");
+        releaseScreen();
+        if (e && e.error && e.error !== "interrupted") {
+          banner(bWarn, "🔇 합성 실패: <b>" + e.error + "</b> — 글자로만 표시할게.");
+        }
+      };
+      speechSynthesis.speak(u);
+      return u;
+    } catch (e) {
+      note({ ev: "tts_throw", err: String((e && e.message) || e) });
+      banner(bWarn, "🔇 합성 오류: " + e.message);
+      return null;
+    }
+  }
+
+  // ---------- 응답 스트리밍 낭독 ----------
+  let sttQueue = [], sttSpeaking = false, sttBuf = "", sttSpoken = false, sttOnStart = null;
+  let ttsActive = false;   // 이번 응답의 낭독이 시작~끝날 때까지 true
+  let sttLastQueued = "";   // 이번 턴에 이미 큐에 넣은 텍스트(중복 재생 차단)
+  function sttStrip(s) {
+    return (s || "").replace(/\[[^\]]{0,30}\]/g, " ")
+      .replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, " ").replace(/\s+/g, " ").trim();
+  }
+  // --- 서버 TTS 파이프라인: 문장별로 미리 생성해 두고(프리페치) 이어 재생 ---
+  const srvPrep = new Map();
+  function srvPrepare(text) {
+    const had = srvPrep.get(text);
+    if (had) return had;
+    const entry = {};
+    entry.readyP = new Promise((res) => { entry._ready = res; setTimeout(res, 5000); });
+    entry.p = (async () => {
+      const r = await fetch(BASE + "api/tts.mp3", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...AUTH },
+        body: JSON.stringify({ text }),
+      });
+      if (!r.ok || !r.body) throw new Error("tts http " + r.status);
+      const ms = new MediaSource();
+      const el = new Audio();
+      el.src = URL.createObjectURL(ms);
+      entry.el = el;
+      await new Promise((res) => ms.addEventListener("sourceopen", res, { once: true }));
+      const sb = ms.addSourceBuffer("audio/mpeg");
+      const reader = r.body.getReader();
+      let bytes = 0, signalled = false;
+      while (true) {
+        const step = await reader.read();
+        if (step.done) break;
+        const v = step.value;
+        if (!v || !v.length) continue;
+        let appended = false;
+        for (let attempt = 0; attempt < 4 && !appended; attempt++) {
+          try {
+            await new Promise((res, rej) => {
+              const f = () => { sb.removeEventListener("updateend", f); res(); };
+              sb.addEventListener("updateend", f);
+              try { sb.appendBuffer(v); }
+              catch (e) { sb.removeEventListener("updateend", f); rej(e); }
+            });
+            appended = true;
+          } catch (e) {
+            const quota = e && (e.name === "QuotaExceededError" || e.code === 22);
+            if (!quota) throw e;
+            try {
+              const ct = (e && entry.el && entry.el.currentTime) || 0;
+              const b = sb.buffered;
+              if (b.length && ct > 3) sb.remove(0, ct - 2);   // 이미 들은 부분만 버린다
+            } catch (x) {}
+            await new Promise((r) => setTimeout(r, 200));
+          }
+        }
+        bytes += v.length;
+        if (!signalled && bytes >= 12000) { signalled = true; if (entry._ready) entry._ready(); }
+      }
+      if (!signalled && entry._ready) entry._ready();
+      try { ms.endOfStream(); } catch (e) {}
+    })();
+    entry.p.catch(() => { if (entry._ready) entry._ready(); });
+    srvPrep.set(text, entry);
+    return entry;
+  }
+  function srvDrop(text) {
+    const e = srvPrep.get(text);
+    if (!e) return;
+    try { if (e.el) { e.el.pause(); e.el.src = ""; } } catch (x) {}
+    srvPrep.delete(text);
+  }
+
+  function sttSpeak(text, onStart) {
+    if (muted) return;
+    const clean = sttStrip(text);
+    if (!clean) return;
+    if (clean === sttLastQueued) return;   // 같은 텍스트 중복 재생 방지
+    sttLastQueued = clean;
+    sttQueue.push(clean);
+    if (typeof onStart === "function" && !sttOnStart) sttOnStart = onStart;
+    if (!srvTTSOff) {
+      // 서버는 "가장 최근 TTS 요청이 이긴다"(superseded) 규칙이라, 문장을 병렬로
+      // 요청하면 앞 문장이 44바이트(빈 mp3)로 잘려 재생 실패한다(2026-12-11 실측:
+      // [tts] mp3 28chars -> 44 bytes / stream break (superseded before send)).
+      // 그래서 지금 문장 하나만 준비하고, 다음 문장은 재생이 시작된 뒤 sttNext 가 준비한다.
+      srvPrepare(sttQueue[0]);
+    }
+    if (!sttSpeaking) sttNext();
+  }
+
+  function sttNext() {
+    const text = sttQueue.shift();
+    if (!text) {
+      sttSpeaking = false; sttOnStart = null;
+      ttsActive = false;                       // 낭독 종료 → 음악이 시작될 수 있다
+      if (!busy) setState("준비됨");
+      releaseScreen();
+      return;
+    }
+    sttSpeaking = true;
+    ttsActive = true;
+    const startOnce = () => {
+      setState("말하는 중…");
+      sttSpoken = true;
+      if (sttOnStart) { const f = sttOnStart; sttOnStart = null; f(); }
+    };
+    const useBrowser = () => {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "ko-KR";
+      if (koVoice) u.voice = koVoice;
+      u.rate = 1.02;
+      u.onstart = startOnce;
+      u.onend = () => sttNext();
+      u.onerror = (e) => {
+        const code = (e && e.error) || "unknown";
+        note({ ev: "tts_error", err: code, len: text.length });
+        if (code === "interrupted" || code === "canceled") { sttSpeaking = false; return; }
+        sttQueue = []; sttSpeaking = false;
+        setState("준비됨");
+        releaseScreen();
+      };
+      try { speechSynthesis.speak(u); }
+      catch (e) { note({ ev: "tts_throw", err: String((e && e.message) || e) }); sttSpeaking = false; sttQueue = []; }
+    };
+    if (srvTTSOff) { useBrowser(); return; }
+    const entry = srvPrepare(text);
+    if (sttQueue.length) srvPrepare(sttQueue[0]);
+    entry.readyP.then(async () => {
+      try {
+        startOnce();
+        await entry.el.play();
+        await waitAudioDone(entry.el);
+        srvDrop(text);
+        sttNext();
+      } catch (e) {
+        note({ ev: "tts_server_err", err: String((e && e.message) || e), spoken: sttSpoken });
+        srvDrop(text);
+        if (!sttSpoken) {          // 아직 시작도 못 했을 때만 브라우저 TTS로 폴백
+          srvTTSOff = true;
+          useBrowser();
+        } else {                   // 이미 말하던 중이면 처음부터 다시 읽지 않는다
+          sttSpeaking = false;
+          if (!busy) setState("준비됨");
+          releaseScreen();
+        }
+      }
+    });
+  }
+  function sttReset() {
+    sttQueue = []; sttBuf = ""; sttSpeaking = false; sttSpoken = false; sttOnStart = null;
+    sttLastQueued = "";
+    // 이전 응답의 준비된 오디오(srvPrep)와 재생 중 엘리먼트를 반드시 버린다.
+    // 안 비우면 새 질문을 시작해도 옛 문장이 이어서 재생돼 "이전 것과 새 것이 섞인"
+    // 소리가 난다(2026-12-11 실측).
+    try { stopServerTTS(); } catch (e) {}
+    try { speechSynthesis.cancel(); } catch (e) {}
+    srvPrep.clear();
+    // 한 번 실패했다고 세션 내내 폰 TTS로 고정하지 않는다(중국판 ROM 은 폰 TTS가 무음).
+    // 다음 질문에서 서버 TTS를 다시 시도한다.
+    srvTTSOff = false;
+  }
+  // 델타를 문장 단위로 잘라 낭독 큐에 넣는다(첫 소리를 앞당김)
+  function sttFeed(delta) {
+    if (muted) return;
+    sttBuf += delta;
+    // 서버 TTS도 문장 단위로 보낸다 — 짧은 요청이 Funnel에서 훨씬 안정적이고,
+    // 다음 문장은 미리 생성(prefetch)해 두므로 사이가 벌어지지 않는다.
+    while (true) {
+      let cut = -1;
+      for (let i = 0; i < sttBuf.length; i++) {
+        const c = sttBuf[i];
+        if (".!?。！？\n".includes(c)) { cut = i + 1; break; }
+        if (i >= 59 && ",，  ".includes(c)) { cut = i + 1; break; }
+      }
+      if (cut < 0) break;
+      const part = sttBuf.slice(0, cut);
+      sttBuf = sttBuf.slice(cut);
+      if (sttStrip(part).replace(/\s/g, "").length >= 2) sttSpeak(part);
+    }
+    // 너무 길게 쌓이면(문장부호 없는 긴 덩어리) 60자에서 끊어 시작
+    if (sttBuf.length >= 90) {
+      const part = sttBuf.slice(0, 60);
+      sttBuf = sttBuf.slice(60);
+      sttSpeak(part);
+    }
+  }
+  function sttFlush() {
+    if (sttBuf.trim()) sttSpeak(sttBuf);
+    sttBuf = "";
+  }
+
+  // ---------- 서버 스트리밍 ----------
+  async function ask(text, label) {
+    addBubble("user", text, label);
+    history.push({ role: "user", content: text });
+    save();
+
+    busy = true;
+    setState("생각 중…");
+    micEl.disabled = true;
+    const bubble = addBubble("assistant", "");
+    sttReset();
+    let answer = "";
+    let route = "";
+    // 끊김 대비: 45초 무응답이면 요청을 끊고 오류로 넘긴다(영구 '생각 중' 방지).
+    // 네트워크/5xx는 0.8초 뒤 한 번 자동 재시도, 401·429는 원인을 그대로 보여준다.
+    const ac = new AbortController();
+    let idleTimer = null;
+    const bumpIdle = () => {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => { try { ac.abort(); } catch (e) {} }, ASK_IDLE_MS);
+    };
+    const sendOnce = async () => {
+      bumpIdle();
+      const r0 = await fetch(BASE + "api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...AUTH },
+        body: JSON.stringify({ messages: history.slice(-MAX_TURNS).map((m) => ({ role: m.role, content: m.content })),
+                                stream: true }),
+        signal: ac.signal,
+      });
+      if (!r0.ok) {
+        let t = "";
+        try { t = (await r0.text()).slice(0, 160); } catch (e) {}
+        const err = new Error("HTTP " + r0.status + (t ? " · " + t : ""));
+        err.status = r0.status;
+        throw err;
+      }
+      if (!r0.body) throw new Error("HTTP " + r0.status + " (empty body)");
+      return r0;
+    };
+    try {
+      let r = null;
+      try {
+        r = await sendOnce();
+      } catch (e1) {
+        const st = e1 && e1.status;
+        if (st && st < 500) throw e1;
+        note({ ev: "chat_retry", err: String((e1 && e1.message) || e1).slice(0, 120) });
+        setState("다시 연결 중…");
+        await new Promise((res) => setTimeout(res, 800));
+        r = await sendOnce();
+      }
+      const reader = r.body.getReader();
+      const dec = new TextDecoder("utf-8");
+      let buf = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        bumpIdle();
+        buf += dec.decode(value, { stream: true });
+        let idx;
+        while ((idx = buf.indexOf("\n\n")) >= 0) {
+          const block = buf.slice(0, idx); buf = buf.slice(idx + 2);
+          for (const line of block.split("\n")) {
+            if (!line.startsWith("data:")) continue;
+            const payload = line.slice(5).trim();
+            if (!payload || payload === "[DONE]") continue;
+            let obj;
+            try { obj = JSON.parse(payload); } catch (e) { continue; }
+            if (obj.error) {
+              let msg = obj.error;
+              if (msg && typeof msg === "object") msg = msg.message || JSON.stringify(msg);
+              try {
+                const inner = JSON.parse(String(msg));
+                if (inner && inner.error) msg = inner.error.message || JSON.stringify(inner.error);
+              } catch (e) { /* 문자열이면 그대로 */ }
+              throw new Error(String(msg).slice(0, 180));
+            }
+            const ch = (obj.choices || [])[0] || {};
+            const delta = (ch.delta || {}).content || "";
+            if (delta) {
+              answer += delta;
+              bubble.textContent = answer;
+              logEl.scrollTop = logEl.scrollHeight;
+              sttFeed(delta);          // 문장이 완성되는 대로 바로 읽기 시작
+            }
+          }
+        }
+      }
+    } catch (e) {
+      bubble.textContent = "⚠ " + e.message;
+      bubble.style.color = "var(--err-fg)";
+      releaseScreen();
+      banner(bErr, "⚠ 답변을 못 받았어: <b>" + e.message + "</b><br>bc-250 브리지(8778)와 테일스케일 연결을 확인해줘. (자동 복구가 계속 시도해)");
+    } finally {
+      clearTimeout(idleTimer);
+      busy = false;
+      micEl.disabled = false;
+      setState("준비됨");
+    }
+    // 앞머리 라벨([로컬] 등)은 화면·기록에서 벗긴다
+    const cleaned = (answer || "").replace(/^\s*\[[^\]]{1,24}\]\s*/, "").trim();
+    if (cleaned !== answer && cleaned) {
+      answer = cleaned;
+      bubble.textContent = answer;
+    }
+    const wasMuted = muted || !("speechSynthesis" in window);
+    if (answer) {
+      history.push({ role: "assistant", content: answer });
+      save();
+      const onStart = () => {
+        const m = document.createElement("div");
+        m.className = "meta";
+        m.textContent = "낭독 중 (폰 TTS)";
+        bubble.appendChild(m);
+      };
+      if (wasMuted) {
+        // 음소거면 낭독 없음
+      } else if (sttBuf.trim()) {
+        sttFlush();                 // 스트리밍 동안 모아둔 전체 텍스트를 한 번만 읽는다
+      } else if (!sttSpoken && !sttSpeaking && !sttQueue.length) {
+        sttSpeak(answer, onStart);  // 스트리밍이 없던 짧은 답
+      }
+    } else {
+      releaseScreen();
+    }
+  }
+
+  // ---------- 폰 안에서 도는 음성인식 (whisper / WebGPU) ----------
+  // 폰 기본 SpeechRecognition은 구글 서버가 필요해 이 폰(중국판)에서는 못 쓴다.
+  // 그래서 오디오를 녹음해 **폰 안에서** whisper로 글자로 바꾼다 — bc-250 부하 0.
+  // 모델 선택: 기본=한국어 파인튜닝(komix), ?model=small(whisper-small), ?model=base(가장 빠름)
+  const MODEL_PARAM = new URLSearchParams(location.search).get("model");
+  const ASR_MODEL = MODEL_PARAM === "base"
+    ? "onnx-community/whisper-base"
+    : MODEL_PARAM === "small"
+      ? "onnx-community/whisper-small"
+      : "taehu/whisper-small-komixv2-onnx";
+  let asr = null;            // 준비된 pipeline
+  let asrLoading = null;     // 진행 중인 로드 promise
+  let asrDevice = "";        // GPU / CPU
+  let mediaRec = null;
+  let recTimer = null;
+  let chunks = [];
+  let streamRef = null;
+  let audioCtx = null;
+
+  const setHint = (t) => { hintEl.textContent = t; };
+
+  // 운전 중에는 화면을 안 보고 조작하므로 손으로 확인할 수 있게 진동을 준다.
+  const buzz = (pattern) => { try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {} };
+
+  // 녹음 중 화면이 꺼지면 브라우저가 JS를 멈춰 마이크도 끊긴다 → 화면 잠금 방지.
+  let wakeLock = null;
+  async function holdScreen() {
+    try {
+      if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen");
+    } catch (e) { /* 미지원이면 그냥 진행 */ }
+  }
+  function releaseScreen() {
+    try { if (wakeLock) wakeLock.release(); } catch (e) {}
+    wakeLock = null;
+  }
+
+  // 모델이 자주 틀리는 고유명사·도메인 단어를 규칙으로 바로잡는다(결정적·즉시).
+  // 실측: base/small 모두 '비서'을 '미체라·니체라'로 받아썼다.
+  const FIX = [
+    [/미체라|니체라|미쳘라|미챌|미철/g, "비서"],
+    [/|/g, ""],
+    [//g, "지역"],
+    [/자전거/g, "자전거"],
+    [/퇴근할까|퇴근할가/g, "퇴근할까"],
+  ];
+  const fixText = (t) => {
+    let out = t || "";
+    for (const [re, to] of FIX) out = out.replace(re, to);
+    return out.replace(/\s+/g, " ").trim();
+  };
+
+  // (폰 로컬 whisper 경로는 제거됨 — 2080 STT 전용)
+
+  async function decodeTo16k(blob) {
+    const buf = await blob.arrayBuffer();
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const decoded = await audioCtx.decodeAudioData(buf.slice(0));
+    const rate = 16000;
+    const frames = Math.ceil(decoded.duration * rate);
+    const off = new OfflineAudioContext(1, frames, rate);
+    const src = off.createBufferSource();
+    src.buffer = decoded;
+    src.connect(off.destination);
+    src.start(0);
+    const rendered = await off.startRendering();
+    return rendered.getChannelData(0);
+  }
+
+  // ---------- 무음 자동종료(VAD) ----------
+  let vadCtx = null, vadSrc = null, vadAnalyser = null, vadTimer = null;
+  let vadBuf = null, vadFloorSum = 0, vadFloorN = 0, vadFloor = 0;
+  let vadThr = 0.02, vadSpeechFrames = 0, vadSilentFrames = 0, vadLatched = false;
+  const VAD_CALIB_FRAMES = 5;      // 0.5초 소음 기준선
+  const VAD_SPEECH_FRAMES = 6;     // 0.6초 이상 커야 '발화 시작'
+  const VAD_SILENCE_FRAMES = 24;   // 2.4초 무음이면 종료 (말 사이 쉼이 길어도 잘리지 않게)
+  const VAD_MIN_THR = 0.015;
+
+  function startVAD(stream) {
+    stopVAD();
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      vadCtx = new AC();
+      vadSrc = vadCtx.createMediaStreamSource(stream);
+      vadAnalyser = vadCtx.createAnalyser();
+      vadAnalyser.fftSize = 1024;
+      vadSrc.connect(vadAnalyser);
+      vadBuf = new Uint8Array(vadAnalyser.fftSize);
+      vadFloorSum = 0; vadFloorN = 0; vadFloor = 0;
+      vadSpeechFrames = 0; vadSilentFrames = 0; vadLatched = false;
+      vadThr = VAD_MIN_THR;
+      if (vadCtx.state === "suspended") {
+        vadCtx.resume().then(() => note({ ev: "vad_ctx", state: vadCtx.state })).catch(() => {});
+      } else {
+        note({ ev: "vad_ctx", state: vadCtx.state });
+      }
+      vadTimer = setInterval(vadTick, 100);
+    } catch (e) {
+      note({ ev: "vad_error", err: String((e && e.message) || e) });
+      stopVAD();
+    }
+  }
+
+  function vadTick() {
+    if (!vadAnalyser || !recording) return;
+    vadAnalyser.getByteTimeDomainData(vadBuf);
+    let sum = 0;
+    for (let i = 0; i < vadBuf.length; i++) {
+      const v = (vadBuf[i] - 128) / 128;
+      sum += v * v;
+    }
+    const rms = Math.sqrt(sum / vadBuf.length);
+
+    // 기준선 측정 구간
+    if (vadFloorN < VAD_CALIB_FRAMES) {
+      vadFloorSum += rms;
+      vadFloorN++;
+      if (vadFloorN === VAD_CALIB_FRAMES) {
+        vadFloor = vadFloorSum / VAD_CALIB_FRAMES;
+        vadThr = Math.max(VAD_MIN_THR, vadFloor * 2.2);
+        note({ ev: "vad_calib", floor: +vadFloor.toFixed(4), thr: +vadThr.toFixed(4) });
+      }
+      return;
+    }
+
+    if (rms > vadThr) {
+      vadSpeechFrames++;
+      vadSilentFrames = 0;
+      if (!vadLatched && vadSpeechFrames >= VAD_SPEECH_FRAMES) {
+        vadLatched = true;
+        note({ ev: "vad_speech", rms: +rms.toFixed(3), thr: +vadThr.toFixed(4) });
+        setHint("듣는 중… 말이 끝나면 자동 전송");
+      }
+    } else if (vadLatched) {
+      vadSilentFrames++;
+      if (vadSilentFrames === 1) {
+        note({ ev: "vad_silence_start", rms: +rms.toFixed(3) });
+      }
+      if (vadSilentFrames >= VAD_SILENCE_FRAMES) {
+        note({ ev: "vad_stop", speech_frames: vadSpeechFrames, silence_frames: vadSilentFrames,
+               thr: +vadThr.toFixed(4) });
+        stopRec();      // 자동 전송
+      }
+    }
+  }
+
+  function stopVAD() {
+    try { if (vadTimer) clearInterval(vadTimer); } catch (e) {}
+    vadTimer = null;
+    try { if (vadSrc) vadSrc.disconnect(); } catch (e) {}
+    try { if (vadCtx) vadCtx.close(); } catch (e) {}
+    vadCtx = null; vadSrc = null; vadAnalyser = null; vadBuf = null;
+  }
+
+  function stopStream() {
+    stopVAD();
+    try { if (streamRef) streamRef.getTracks().forEach((t) => t.stop()); } catch (e) {}
+    streamRef = null;
+  }
+
+  async function startRec() {
+    if (recording || busy) return;
+    // 비서가 말하는 중에 내가 말을 걸면 그 낭독을 즉시 끊는다(겹쳐 들리지 않게).
+    if (srvIsPlaying() || ("speechSynthesis" in window && (speechSynthesis.speaking || speechSynthesis.pending))) {
+      if ("speechSynthesis" in window) speechSynthesis.cancel();
+      stopServerTTS();
+      sttReset();
+      note({ ev: "barge_in" });
+      setState("준비됨");
+    }
+    try {
+      try { window.michelMusic && window.michelMusic.suspend && window.michelMusic.suspend(); } catch (e) {}
+      setState("마이크 준비…");
+      streamRef = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+      const mime = (window.MediaRecorder && MediaRecorder.isTypeSupported("audio/webm;codecs=opus"))
+        ? "audio/webm;codecs=opus" : "";
+      mediaRec = mime
+        ? new MediaRecorder(streamRef, { mimeType: mime, audioBitsPerSecond: 48000 })
+        : new MediaRecorder(streamRef);
+      chunks = [];
+      mediaRec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+      mediaRec.onstop = onRecStop;
+      mediaRec.start();
+      startVAD(streamRef);   // 말이 끝나면 자동 전송
+      // 폰 로컬 whisper 모델은 쓰지 않는다(서버 STT 전용) — 다운로드 없음
+      recording = true;
+      micEl.classList.add("rec");
+      micEl.textContent = "● 녹음 중 (멈추면 자동 전송)";
+      setHint("말이 끝나면 자동 전송 — 다시 누르면 즉시 전송");
+      buzz(45);            // 시작: 짧게 한 번
+      holdScreen();        // 녹음 중 화면 꺼짐 방지
+      // 너무 길게 켜두는 것을 막는다(운전 중 잊어버림 대비)
+      clearTimeout(recTimer);
+      recTimer = setTimeout(() => {
+        if (recording) { note({ ev: "auto_stop", sec: 30 }); stopRec(); }
+      }, 30000);
+      setState("<b>듣는 중…</b>");
+      banner(bErr, "");
+      setHint("말이 끝나면 자동 전송 — 다시 눌러도 돼");
+    } catch (e) {
+      const name = (e && e.name) || "unknown";
+      recording = false;
+      stopStream();
+      setState("준비됨");
+      note({ ev: "mic_error", name });
+      if (name === "NotAllowedError" || name === "SecurityError") {
+        banner(bErr, "⚠ 마이크 권한이 차단돼 있어.<br>주소창 자물쇠 → 권한 → 마이크 → <b>허용</b> 후 새로고침해줘.");
+      } else if (name === "NotFoundError") {
+        banner(bErr, "⚠ 마이크 장치를 찾지 못했어.");
+      } else {
+        banner(bErr, "⚠ 마이크를 열지 못했어: <b>" + name + "</b>");
+      }
+    }
+  }
+
+  function stopRec() {
+    if (mediaRec && recording) { try { mediaRec.stop(); } catch (e) {} }
+  }
+
+  async function onRecStop() {
+    recording = false;
+    clearTimeout(recTimer);
+    buzz([25, 70, 25]);   // 정지: 두 번(전송 시작을 손으로 인지)
+    micEl.classList.remove("rec");
+    micEl.textContent = "🎤 눌러서 말하기";
+    stopStream();
+    const blob = new Blob(chunks, { type: (mediaRec && mediaRec.mimeType) || "audio/webm" });
+    chunks = [];
+    note({ ev: "record", kb: Math.round(blob.size / 1024), mime: (mediaRec && mediaRec.mimeType) || "" });
+    if (!blob.size) { setState("준비됨"); return; }
+    if (blob.size < 3000) {
+      setState("준비됨");
+      note({ ev: "too_short", kb: Math.round(blob.size / 1024) });
+      banner(bWarn, "🔈 녹음이 너무 짧았어 — 버튼을 누른 채로 말해줘.");
+      return;
+    }
+    try {
+      setState("음성 변환 중…");
+      // (C) 2080ti 음성서버 우선 — 실패하면 폰 내장 whisper로 폴백
+      try {
+        const tSrv = performance.now();
+        const rs = await fetch(BASE + "api/stt", {
+          method: "POST",
+          headers: { "Content-Type": blob.type || "audio/webm", ...AUTH },
+          body: blob,
+        });
+        if (rs.ok) {
+          const js = await rs.json();
+          const srvText = fixText((js.text || "").trim());
+          const msSrv = Math.round(performance.now() - tSrv);
+          note({ ev: "stt_server", ms: msSrv, text: srvText.slice(0, 120) });
+          if (srvText) {
+            setState("준비됨");
+            banner(bWarn, "");
+            try { window.michelMusic && window.michelMusic.resume && window.michelMusic.resume(); } catch (e) {}
+            ask(srvText, "서버 STT " + (msSrv / 1000).toFixed(1) + "s");
+            return;
+          }
+        } else {
+          note({ ev: "stt_server_http", status: rs.status });
+        }
+      } catch (eSrv) {
+        note({ ev: "stt_server_err", err: String((eSrv && eSrv.message) || eSrv) });
+      }
+      // 폰 로컬 모델 경로 제거 — 2080 STT 전용
+      setState("준비됨");
+      note({ ev: "stt_failed" });
+      banner(bErr, "⚠ 서버 음성인식에 연결하지 못했어.<br>잠시 뒤 다시 시도해줘 (입력창으로 대화는 계속돼).");
+    } catch (e) {
+      console.error(e);
+      setState("준비됨");
+      note({ ev: "asr_error", err: ((e && e.message) || String(e)).slice(0, 200) });
+      banner(bErr, "⚠ 음성 변환 실패: <b>" + ((e && e.message) || e) + "</b><br>입력창으로 대화는 계속돼.");
+    }
+  }
+
+  // ---------- 입력 처리 ----------
+  // 운전 중 사용을 위해 '누르고 있기'가 아니라 '한 번 누르면 시작, 다시 누르면 전송'.
+  micEl.addEventListener("click", (e) => {
+    e.preventDefault();
+    if (recording) stopRec();
+    else startRec();
+  });
+  micEl.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  function submitText() {
+    const t = (txtEl.value || "").trim();
+    if (!t || busy) return;
+    txtEl.value = "";
+    ask(t);
+  }
+  $("sendBtn").addEventListener("click", submitText);
+  txtEl.addEventListener("keydown", (e) => { if (e.key === "Enter") submitText(); });
+
+  $("mute").addEventListener("click", () => {
+    muted = !muted;
+    $("mute").textContent = muted ? "🔇" : "🔊";
+    $("mute").style.color = muted ? "var(--dim2)" : "var(--pink)";
+    if (muted) { stopServerTTS(); if ("speechSynthesis" in window) speechSynthesis.cancel(); }
+  });
+  $("clear").addEventListener("click", () => {
+    history = [];
+    try { localStorage.removeItem(LS); } catch (e) {}
+    logEl.innerHTML = "";
+    addBubble("sys", "대화를 지웠어. 매트릭스에 남은 기억은 그대로야.");
+  });
+
+  // ---------- 이미지 버튼 배선 ----------
+  applyMode();
+  const pickMode = (id) => {
+    const i = MODES.findIndex((m) => m.id === id);
+    if (i < 0) return;
+    modeIdx = i;
+    applyMode();
+    setState("사진 모드: " + MODES[modeIdx].label);
+    setTimeout(() => setState("준비됨"), 1200);
+  };
+  $("mdTr").addEventListener("click", () => pickMode("translate"));
+  $("mdDs").addEventListener("click", () => pickMode("describe"));
+  $("lb").addEventListener("click", (e) => { if (e.target.id === "lb") closeLightbox(); });
+  $("lbClose").addEventListener("click", closeLightbox);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeLightbox(); });
+  $("camBtn").addEventListener("click", () => $("fileCam").click());
+  $("picBtn").addEventListener("click", () => $("filePic").click());
+  ["fileCam", "filePic"].forEach((id) => {
+    $(id).addEventListener("change", (e) => {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (f) sendImage(f);
+    });
+  });
+
+  // ---------- 시작 ----------
+  load();
+  // 앱(WebView)이면 비서 헤더 오른쪽에 ⚙ 설정 버튼을 노출
+  try {
+    if (window.MichelApp && window.MichelApp.openSettings) {
+      const sb = document.getElementById("appSet");
+      if (sb) {
+        sb.style.display = "";
+        sb.addEventListener("click", function () {
+          try { window.MichelApp.openSettings(); } catch (e) {}
+        });
+      }
+    }
+  } catch (e) {}
+
+  if (!history.length) addBubble("sys", "누르고 말하면 비서가 답해. 화면이 작으면 아래 버튼이 커져.");
+  // 어디까지 동작하는지 서버에서 볼 수 있게 시작 상태를 남긴다
+  note({ ev: "boot", ui: UI_VER, token_len: TOKEN.length, model: ASR_MODEL, isolated: !!crossOriginIsolated });
+  if (!TOKEN) {
+    banner(bErr, "⚠ 토큰이 없어 — 서버는 열리지만 대화·인식 기록이 모두 401로 막혀.<br>주소에 <b>#k=토큰</b>을 붙여 다시 열어줘.");
+  }
+  fetch(BASE + "api/health", { cache: "no-store" })
+    .then((r) => r.json())
+    .then((j) => {
+      if (!j.ok) banner(bErr, "⚠ 브리지가 응답하지 않아: " + (j.error || "unknown") + "<br>bc-250의 voice_matrix_bridge(8778) 상태를 확인해줘.");
+    })
+    .catch((e) => banner(bErr, "⚠ 서버 상태 확인 실패: " + e.message));
+
+  // ---------- 연결 감시: 페이지를 켜둔 채로 스스로 복구한다 ----------
+  // 퍼널(공인망)은 끊김이 잦다. 대화 중이 아닐 때 25초마다 /api/health를 찔러보고,
+  // 두 번 연속 실패하면 페이지를 다시 불러 연결을 새로 맺는다(앱 종료·재시작 불필요).
+  const HEALTH_MS = 60000, HEALTH_TIMEOUT_MS = 8000;
+  let healthFails = 0, healthBusy = false;
+  async function healthTick() {
+    if (healthBusy || busy || recording) return;
+    if (srvIsPlaying() || sttSpeaking) return;   // 낭독 중엔 연결 감시를 쉰다(끊겨도 재생 유지)
+    healthBusy = true;
+    const ac2 = new AbortController();
+    const t2 = setTimeout(() => { try { ac2.abort(); } catch (e) {} }, HEALTH_TIMEOUT_MS);
+    try {
+      const r = await fetch(BASE + "api/health", { cache: "no-store", signal: ac2.signal });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 200 && j && j.ok) {
+        if (healthFails) note({ ev: "health_ok", after: healthFails });
+        healthFails = 0;
+        banner(bErr, "");
+      } else {
+        throw new Error("health " + r.status + (j && j.error ? " " + j.error : ""));
+      }
+    } catch (e) {
+      healthFails++;
+      note({ ev: "health_fail", n: healthFails, err: String((e && e.message) || e).slice(0, 120) });
+      if (healthFails >= 4) {
+        banner(bWarn, "🔌 연결이 끊겨 다시 붙는 중…");
+        if (!busy && !recording && !srvIsPlaying() && !document.hidden) {
+          setTimeout(() => { try { location.reload(); } catch (e2) {} }, 1200);
+        }
+      }
+    } finally {
+      clearTimeout(t2);
+      healthBusy = false;
+    }
+  }
+  setInterval(healthTick, HEALTH_MS);
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      // 화면이 다시 켜지면 마이크 스트림이 죽어 있는지 보고, 죽었으면 버려서 다음 누를 때 새로 연다.
+      try {
+        const tr = streamRef && streamRef.getAudioTracks()[0];
+        if (tr && tr.readyState === "ended") { stopStream(); note({ ev: "mic_reopen" }); }
+      } catch (e) {}
+      healthTick();
+    }
+  });
+  window.addEventListener("pageshow", () => {
+    if (busy) { busy = false; micEl.disabled = false; setState("준비됨"); }
+  });
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register(BASE + "sw.js?v=72").catch(() => {});
+  }
+})();
+</script>
+<script src="music.js?v=2"></script>
+</body>
+</html>
